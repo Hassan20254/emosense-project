@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EmoSense — المشروع الكامل</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   DESIGN SYSTEM — Dark Medical / Sci-Fi
+   ============================================================ */
+:root {
+  --bg:      #030609;
+  --s0:      #060c14;
+  --s1:      #091220;
+  --s2:      #0d1a2e;
+  --card:    #0b1525;
+  --border:  #132035;
+  --border2: #1c3050;
+  --c-teal:  #00f5d0;
+  --c-blue:  #0077ff;
+  --c-pink:  #ff3375;
+  --c-gold:  #ffbb33;
+  --c-purple:#9966ff;
+  --c-cyan:  #00ccff;
+  --text:    #c5ddf5;
+  --muted:   #35587a;
+  --muted2:  #5577aa;
+  --mono:    'JetBrains Mono', monospace;
+  --r16: 16px; --r20: 20px; --r24: 24px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Tajawal', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content:'';
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 70% 50% at 20% 0%,   rgba(0,119,255,.05) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 70% at 80% 100%,  rgba(0,245,208,.04) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 40% at 50% 50%,   rgba(153,102,255,.02) 0%, transparent 70%);
+}
+
+/* ── scrollbar ── */
+::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:10px}
+
+/* ============================================================  TOPBAR */
+.topbar {
+  position:sticky; top:0; z-index:200;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.8rem 1.5rem;
+  background:rgba(3,6,9,.88);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+}
+.brand { font-size:1.2rem; font-weight:900; letter-spacing:-.5px;
+  background:linear-gradient(120deg,var(--c-teal),var(--c-blue));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.topbar-right { display:flex; gap:.6rem; align-items:center; }
+.sys-badge {
+  font-size:.65rem; letter-spacing:1.5px; text-transform:uppercase;
+  padding:.2rem .7rem; border-radius:100px; border:1px solid;
+  font-family:var(--mono); display:flex; align-items:center; gap:.4rem;
+}
+.sys-badge .dot { width:5px;height:5px;border-radius:50%; }
+.badge-offline { color:var(--muted2); border-color:var(--border2); }
+.badge-offline .dot { background:var(--muted); }
+.badge-online  { color:var(--c-teal);  border-color:rgba(0,245,208,.3); }
+.badge-online  .dot { background:var(--c-teal); animation:blink 1.5s infinite; }
+.badge-hw      { color:var(--c-gold);  border-color:rgba(255,187,51,.3); }
+.badge-hw      .dot { background:var(--c-gold); animation:blink 1s infinite; }
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ============================================================  LAYOUT */
+.page { max-width:1200px; margin:0 auto; padding:1.2rem 1.2rem 3rem; position:relative; z-index:1; }
+.grid-main {
+  display:grid;
+  grid-template-columns:320px 1fr;
+  grid-template-rows:auto auto;
+  gap:1rem;
+}
+@media(max-width:900px){ .grid-main{grid-template-columns:1fr} }
+
+/* ============================================================  CARD */
+.card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--r20); padding:1.1rem; position:relative; overflow:hidden;
+  transition:border-color .3s;
+}
+.card:hover { border-color:var(--border2); }
+.card::after {
+  content:''; position:absolute; top:0; left:20%; right:20%; height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,245,208,.15),transparent);
+}
+.card-hdr {
+  font-size:.66rem; color:var(--muted); text-transform:uppercase;
+  letter-spacing:2px; margin-bottom:.9rem;
+  display:flex; align-items:center; gap:.5rem;
+}
+.live-dot {
+  width:6px;height:6px;border-radius:50%;background:var(--c-teal);
+  animation:blink 1.5s infinite; flex-shrink:0;
+}
+.live-dot.gold   { background:var(--c-gold); }
+.live-dot.pink   { background:var(--c-pink); }
+.live-dot.purple { background:var(--c-purple); }
+.live-dot.off    { background:var(--muted); animation:none; }
+
+/* ============================================================  CAMERA */
+.cam-box {
+  position:relative; border-radius:14px; overflow:hidden;
+  background:#000; aspect-ratio:4/3;
+}
+#videoEl { width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block; }
+#faceCanvas { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
+.cam-overlay {
+  position:absolute; inset:0;
+  background:linear-gradient(to top,rgba(3,6,9,.85) 0%,transparent 45%);
+  display:flex; flex-direction:column; justify-content:flex-end; padding:.8rem;
+  pointer-events:none;
+}
+.cam-emo-label { font-size:.65rem; color:var(--c-teal); letter-spacing:1.5px; text-transform:uppercase; }
+.cam-emo-name  { font-size:1.1rem; font-weight:700; margin-top:.15rem; }
+.cam-cover {
+  position:absolute; inset:0; background:rgba(3,6,9,.95);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:.6rem; border-radius:14px;
+}
+.cam-cover-icon { font-size:2.5rem; }
+.cam-cover-text { font-size:.85rem; color:var(--muted2); }
+.cam-loading { font-size:.75rem; color:var(--c-teal); font-family:var(--mono); }
+
+/* ============================================================  WAVEFORM */
+.wave-box {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:12px; height:60px; overflow:hidden; position:relative;
+  margin-bottom:.9rem;
+}
+#waveCanvas { width:100%;height:100%; display:block; }
+.wave-idle { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:.75rem;color:var(--muted);pointer-events:none; }
+
+/* ============================================================  EMOTION RING */
+.emo-hero { display:flex; gap:1.2rem; align-items:center; }
+.ring-wrap { position:relative; width:110px;height:110px; flex-shrink:0; }
+.ring-svg  { width:110px;height:110px; transform:rotate(-90deg); }
+.ring-bg   { fill:none;stroke:var(--border2);stroke-width:8; }
+.ring-fill {
+  fill:none; stroke:var(--c-teal); stroke-width:8; stroke-linecap:round;
+  stroke-dasharray:282.74; stroke-dashoffset:282.74;
+  transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1),stroke .8s;
+}
+.ring-emoji {
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:2.4rem; transition:all .5s;
+}
+.emo-text { flex:1; }
+.emo-name { font-size:1.9rem; font-weight:900; line-height:1; transition:color .5s; }
+.emo-desc { font-size:.8rem; color:var(--muted2); margin-top:.4rem; line-height:1.55; }
+.conf-row { display:flex; align-items:center; gap:.5rem; margin-top:.6rem; }
+.conf-lbl  { font-size:.65rem; color:var(--muted); }
+.conf-track{ flex:1;height:4px;background:var(--border2);border-radius:100px;overflow:hidden; }
+.conf-fill  { height:100%;border-radius:100px;background:var(--c-teal);transition:width .8s ease; }
+.conf-pct   { font-size:.7rem;font-weight:700;font-family:var(--mono); }
+
+/* ============================================================  SIGNAL CARDS */
+.sig-grid { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+.sig-card {
+  background:var(--s1); border:1px solid var(--border); border-radius:14px; padding:.85rem;
+  transition:border-color .3s,box-shadow .3s;
+}
+.sig-card.on { border-color:rgba(0,245,208,.25); box-shadow:0 0 18px rgba(0,245,208,.04); }
+.sig-top   { display:flex; justify-content:space-between; align-items:center; margin-bottom:.45rem; }
+.sig-icon  { font-size:1.2rem; }
+.sig-val   { font-size:1rem;font-weight:700;font-family:var(--mono); transition:color .3s; }
+.sig-lbl   { font-size:.68rem; color:var(--muted); margin-bottom:.4rem; }
+.sig-bar   { height:4px;background:var(--border2);border-radius:100px;overflow:hidden; }
+.sig-bar-fill { height:100%;border-radius:100px;transition:width 1s ease; }
+.sig-src   { font-size:.6rem; color:var(--muted); margin-top:.35rem; font-family:var(--mono); }
+
+/* ============================================================  HARDWARE PANEL */
+.hw-panel {
+  background:var(--s0); border:1px solid var(--border); border-radius:14px;
+  padding:.9rem; margin-top:.9rem;
+}
+.hw-title { font-size:.7rem; color:var(--c-gold); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:.7rem; }
+.hw-methods { display:flex; gap:.5rem; margin-bottom:.8rem; }
+.hw-tab {
+  flex:1; padding:.45rem; border-radius:10px; border:1px solid var(--border);
+  background:transparent; color:var(--muted2); font-size:.75rem; font-family:'Tajawal',sans-serif;
+  cursor:pointer; text-align:center; transition:all .2s;
+}
+.hw-tab.active { background:rgba(255,187,51,.1); border-color:rgba(255,187,51,.35); color:var(--c-gold); }
+.hw-tab:hover  { border-color:var(--border2); }
+.hw-section    { display:none; }
+.hw-section.show { display:block; }
+.hw-btn {
+  width:100%; padding:.65rem; border-radius:10px; border:1px solid var(--border2);
+  background:var(--s1); color:var(--text); font-size:.85rem; font-family:'Tajawal',sans-serif;
+  cursor:pointer; transition:all .2s; margin-bottom:.5rem; display:flex; align-items:center;
+  justify-content:center; gap:.5rem;
+}
+.hw-btn:hover  { border-color:var(--c-gold); color:var(--c-gold); }
+.hw-btn.connected { border-color:rgba(0,245,208,.4); color:var(--c-teal); background:rgba(0,245,208,.05); }
+.hw-status { font-size:.72rem; color:var(--muted2); text-align:center; font-family:var(--mono); }
+.hw-status.ok { color:var(--c-teal); }
+.hw-manual-grid { display:grid; gap:.5rem; }
+.hw-manual-row  { display:flex; align-items:center; gap:.6rem; }
+.hw-manual-lbl  { font-size:.75rem; color:var(--muted2); width:80px; flex-shrink:0; }
+.hw-manual-input {
+  flex:1; background:var(--s2); border:1px solid var(--border2); border-radius:8px;
+  color:var(--text); font-family:var(--mono); font-size:.85rem; padding:.35rem .6rem;
+  outline:none; transition:border-color .2s;
+}
+.hw-manual-input:focus { border-color:var(--c-gold); }
+.hw-manual-unit { font-size:.7rem; color:var(--muted); width:32px; }
+
+/* ============================================================  INSIGHTS */
+.insight-list { display:grid; gap:.6rem; }
+.insight {
+  display:flex; gap:.7rem; padding:.8rem .95rem; border-radius:13px;
+  border:1px solid transparent; animation:ins-pop .4s cubic-bezier(.34,1.56,.64,1);
+  font-size:.82rem; line-height:1.6;
+}
+@keyframes ins-pop{from{opacity:0;transform:scale(.95) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.insight.tip   { background:rgba(0,245,208,.04);  border-color:rgba(0,245,208,.15);  }
+.insight.alert { background:rgba(255,51,117,.04);  border-color:rgba(255,51,117,.15);  }
+.insight.warn  { background:rgba(255,187,51,.04);  border-color:rgba(255,187,51,.15);  }
+.insight.info  { background:rgba(153,102,255,.05); border-color:rgba(153,102,255,.18); }
+.ins-ico  { font-size:1.15rem; flex-shrink:0; margin-top:1px; }
+.ins-title{ font-weight:700; margin-bottom:.15rem; font-size:.84rem; }
+.ins-text { color:var(--muted2); font-size:.76rem; }
+
+/* ============================================================  CHART */
+.chart-wrap { height:110px; }
+
+/* ============================================================  STATS ROW */
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:.6rem; }
+@media(max-width:600px){ .stats-row{grid-template-columns:repeat(2,1fr)} }
+.stat-box {
+  background:var(--s1); border:1px solid var(--border); border-radius:13px;
+  padding:.75rem; text-align:center;
+}
+.stat-num { font-size:1.6rem; font-weight:900; font-family:var(--mono); }
+.stat-lbl { font-size:.65rem; color:var(--muted); margin-top:.2rem; }
+
+/* ============================================================  MAIN BUTTON */
+.main-btn {
+  width:100%; padding:.95rem; border:none; border-radius:14px;
+  font-size:.95rem; font-weight:700; font-family:'Tajawal',sans-serif;
+  cursor:pointer; transition:all .3s; display:flex; align-items:center;
+  justify-content:center; gap:.6rem;
+}
+.main-btn.start { background:linear-gradient(135deg,var(--c-teal),var(--c-blue)); color:#030609; }
+.main-btn.start:hover { transform:translateY(-2px); box-shadow:0 10px 28px rgba(0,245,208,.25); }
+.main-btn.stop  { background:linear-gradient(135deg,var(--c-pink),#aa0044); color:#fff; }
+.main-btn:disabled { opacity:.5; cursor:not-allowed; transform:none!important; }
+
+/* ============================================================  PERM CHIPS */
+.perm-row { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.8rem; }
+.perm-chip {
+  font-size:.68rem; padding:.2rem .65rem; border-radius:100px;
+  border:1px solid var(--border2); color:var(--muted2);
+  display:flex; align-items:center; gap:.3rem; transition:all .3s;
+}
+.perm-chip.ok     { border-color:rgba(0,245,208,.3); color:var(--c-teal); }
+.perm-chip.denied { border-color:rgba(255,51,117,.3); color:var(--c-pink); }
+.perm-chip.hw     { border-color:rgba(255,187,51,.3); color:var(--c-gold); }
+
+/* ============================================================  TOAST */
+.toast {
+  position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%) translateY(100px);
+  background:var(--s2); border:1px solid var(--border2); border-radius:14px;
+  padding:.75rem 1.2rem; font-size:.85rem; z-index:999;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1); pointer-events:none;
+  display:flex; align-items:center; gap:.6rem; max-width:90vw;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+/* ============================================================  VOICE RECORD */
+.record-wrap {
+  display:flex; align-items:center; gap:1rem;
+  background:var(--s1); border:1px solid var(--border); border-radius:14px;
+  padding:.75rem 1rem; margin-top:.7rem;
+}
+.rec-btn {
+  width:44px;height:44px; border-radius:50%; border:2px solid var(--c-pink);
+  background:rgba(255,51,117,.08); color:var(--c-pink); font-size:1.1rem;
+  cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+  transition:all .2s;
+}
+.rec-btn:hover { background:rgba(255,51,117,.18); }
+.rec-btn.recording { animation:rec-pulse .7s infinite alternate; }
+@keyframes rec-pulse{from{box-shadow:0 0 0 0 rgba(255,51,117,.5)}to{box-shadow:0 0 0 12px rgba(255,51,117,0)}}
+.rec-btn.analyzing { border-color:var(--c-teal); color:var(--c-teal); background:rgba(0,245,208,.08); }
+.rec-info  { flex:1; }
+.rec-label { font-size:.82rem; font-weight:600; }
+.rec-sub   { font-size:.7rem; color:var(--muted2); margin-top:.15rem; }
+.rec-timer { font-family:var(--mono); font-size:.85rem; color:var(--c-pink); min-width:38px; text-align:left; }
+
+/* ============================================================  RIGHT COLUMN */
+.right-col { display:grid; gap:1rem; }
+
+/* ============================================================  FULL BOTTOM */
+.full-row {
+  grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:1rem;
+}
+@media(max-width:700px){ .full-row{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<!-- ============================= TOPBAR ============================= -->
+<div class="topbar">
+  <div class="brand">🫀 EmoSense</div>
+  <div class="topbar-right">
+    <div class="sys-badge badge-offline" id="sysBadge">
+      <div class="dot"></div><span id="sysText">متوقف</span>
+    </div>
+    <div class="sys-badge badge-offline" id="hwBadge">
+      <div class="dot"></div><span id="hwText">لا يوجد جهاز</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= PAGE ============================= -->
+<div class="page">
+<div class="grid-main">
+
+  <!-- ══════════════ LEFT COLUMN ══════════════ -->
+  <div style="display:grid;gap:1rem;">
+
+    <!-- Camera -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot off" id="camDot"></div> كاميرا — تحليل تعابير الوجه</div>
+      <div class="cam-box">
+        <video id="videoEl" autoplay muted playsinline></video>
+        <canvas id="faceCanvas"></canvas>
+        <div class="cam-overlay">
+          <div class="cam-emo-label">FACE EMOTION</div>
+          <div class="cam-emo-name" id="camEmoName">—</div>
+        </div>
+        <div class="cam-cover" id="camCover">
+          <div class="cam-cover-icon">📷</div>
+          <div class="cam-cover-text">اضغط "ابدأ" لتفعيل الكاميرا</div>
+          <div class="cam-loading" id="modelStatus"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Microphone + Voice Recording -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot off" id="micDot"></div> ميكروفون — تحليل الصوت</div>
+      <div class="wave-box">
+        <canvas id="waveCanvas"></canvas>
+        <div class="wave-idle" id="waveIdle">في انتظار التشغيل...</div>
+      </div>
+      <div class="record-wrap">
+        <button class="rec-btn" id="recBtn" onclick="toggleVoiceRecord()">🎙️</button>
+        <div class="rec-info">
+          <div class="rec-label" id="recLabel">سجّل صوتك لتحليل المشاعر بالـ AI</div>
+          <div class="rec-sub"  id="recSub">اضغط الزر وتكلم بشكل طبيعي (حتى 8 ثواني)</div>
+        </div>
+        <div class="rec-timer" id="recTimer"></div>
+      </div>
+    </div>
+
+    <!-- Hardware Panel -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot gold off" id="hwDot"></div> أجهزة خارجية — نبض وتعرق</div>
+      <div class="hw-panel">
+        <div class="hw-title">🔌 طريقة الربط</div>
+        <div class="hw-methods">
+          <button class="hw-tab active" onclick="switchHwTab('serial',this)">USB Serial</button>
+          <button class="hw-tab" onclick="switchHwTab('ble',this)">Bluetooth BLE</button>
+          <button class="hw-tab" onclick="switchHwTab('manual',this)">يدوي</button>
+        </div>
+
+        <!-- Serial -->
+        <div class="hw-section show" id="hw-serial">
+          <button class="hw-btn" id="serialBtn" onclick="connectSerial()">
+            🔌 اتصل بـ Arduino/Raspberry Pi (USB)
+          </button>
+          <div class="hw-status" id="serialStatus">Web Serial API — Chrome/Edge فقط</div>
+          <div style="font-size:.68rem;color:var(--muted);margin-top:.5rem;line-height:1.6;">
+            📋 بروتوكول الجهاز — أرسل بيانات JSON كل ثانية:<br>
+            <span style="color:var(--c-teal);font-family:var(--mono);">{"hr":75,"gsr":42,"temp":36.6}</span>
+          </div>
+        </div>
+
+        <!-- BLE -->
+        <div class="hw-section" id="hw-ble">
+          <button class="hw-btn" id="bleBtn" onclick="connectBLE()">
+            📡 اتصل بجهاز Bluetooth
+          </button>
+          <div class="hw-status" id="bleStatus">Web Bluetooth API — Chrome فقط</div>
+          <div style="font-size:.68rem;color:var(--muted);margin-top:.5rem;line-height:1.6;">
+            🔑 UUID الخاصة المستخدمة:<br>
+            <span style="color:var(--c-gold);font-family:var(--mono);font-size:.6rem;">
+              Service: 12345678-1234-1234-1234-123456789abc<br>
+              HR Char: 12345678-1234-1234-1234-123456789001<br>
+              GSR Char: 12345678-1234-1234-1234-123456789002
+            </span>
+          </div>
+        </div>
+
+        <!-- Manual -->
+        <div class="hw-section" id="hw-manual">
+          <div class="hw-manual-grid">
+            <div class="hw-manual-row">
+              <span class="hw-manual-lbl">💓 النبض</span>
+              <input class="hw-manual-input" id="manualHr" type="number" min="40" max="200" placeholder="72" value="72" oninput="applyManual()">
+              <span class="hw-manual-unit">bpm</span>
+            </div>
+            <div class="hw-manual-row">
+              <span class="hw-manual-lbl">💧 التعرق</span>
+              <input class="hw-manual-input" id="manualGsr" type="number" min="0" max="100" placeholder="30" value="30" oninput="applyManual()">
+              <span class="hw-manual-unit">%</span>
+            </div>
+            <div class="hw-manual-row">
+              <span class="hw-manual-lbl">🌡️ الحرارة</span>
+              <input class="hw-manual-input" id="manualTemp" type="number" min="35" max="40" step="0.1" placeholder="36.6" value="36.6" oninput="applyManual()">
+              <span class="hw-manual-unit">°C</span>
+            </div>
+          </div>
+          <div class="hw-status ok" style="margin-top:.6rem;">✓ الإدخال اليدوي نشط</div>
+        </div>
+      </div>
+
+      <!-- Perm chips -->
+      <div class="perm-row">
+        <div class="perm-chip" id="permCam">📷 الكاميرا</div>
+        <div class="perm-chip" id="permMic">🎙️ الميكروفون</div>
+        <div class="perm-chip" id="permHw">🔌 جهاز خارجي</div>
+      </div>
+    </div>
+
+    <!-- Start Button -->
+    <button class="main-btn start" id="mainBtn" onclick="toggleSystem()">
+      <span id="mainBtnIcon">⚡</span>
+      <span id="mainBtnText">ابدأ التحليل الكامل</span>
+    </button>
+
+  </div><!-- end left col -->
+
+  <!-- ══════════════ RIGHT COLUMN ══════════════ -->
+  <div class="right-col">
+
+    <!-- Main Emotion -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot" id="emoDot"></div> الحالة المشاعرية — مباشر</div>
+      <div class="emo-hero">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 110 110">
+            <circle class="ring-bg" cx="55" cy="55" r="45"/>
+            <circle class="ring-fill" id="ringFill" cx="55" cy="55" r="45"/>
+          </svg>
+          <div class="ring-emoji" id="ringEmoji">😶</div>
+        </div>
+        <div class="emo-text">
+          <div class="emo-name" id="emoName" style="color:var(--c-teal)">في الانتظار</div>
+          <div class="emo-desc" id="emoDesc">شغّل النظام لبدء التحليل الفوري</div>
+          <div class="conf-row">
+            <span class="conf-lbl">دقة الدمج</span>
+            <div class="conf-track"><div class="conf-fill" id="confFill" style="width:0%"></div></div>
+            <span class="conf-pct" id="confPct">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Signals Grid -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot off" id="sigDot"></div> إشارات الجسم — مباشر</div>
+      <div class="sig-grid">
+        <!-- Heart -->
+        <div class="sig-card" id="sc-heart">
+          <div class="sig-top">
+            <span class="sig-icon" id="heartIco">💓</span>
+            <span class="sig-val" id="heartVal" style="color:var(--c-pink)">—</span>
+          </div>
+          <div class="sig-lbl">معدل النبض</div>
+          <div class="sig-bar"><div class="sig-bar-fill" id="heartBar" style="width:0%;background:linear-gradient(90deg,var(--c-pink),var(--c-gold))"></div></div>
+          <div class="sig-src" id="heartSrc">مصدر: —</div>
+        </div>
+        <!-- GSR -->
+        <div class="sig-card" id="sc-gsr">
+          <div class="sig-top">
+            <span class="sig-icon">💧</span>
+            <span class="sig-val" id="gsrVal" style="color:var(--c-cyan)">—</span>
+          </div>
+          <div class="sig-lbl">تعرق الجلد (GSR)</div>
+          <div class="sig-bar"><div class="sig-bar-fill" id="gsrBar" style="width:0%;background:linear-gradient(90deg,var(--c-cyan),var(--c-blue))"></div></div>
+          <div class="sig-src" id="gsrSrc">مصدر: —</div>
+        </div>
+        <!-- Face -->
+        <div class="sig-card" id="sc-face">
+          <div class="sig-top">
+            <span class="sig-icon">😊</span>
+            <span class="sig-val" id="faceVal" style="color:var(--c-gold)">—</span>
+          </div>
+          <div class="sig-lbl">تعبير الوجه</div>
+          <div class="sig-bar"><div class="sig-bar-fill" id="faceBar" style="width:0%;background:linear-gradient(90deg,var(--c-gold),var(--c-pink))"></div></div>
+          <div class="sig-src" id="faceSrc">مصدر: face-api.js</div>
+        </div>
+        <!-- Voice -->
+        <div class="sig-card" id="sc-voice">
+          <div class="sig-top">
+            <span class="sig-icon">🎙️</span>
+            <span class="sig-val" id="voiceVal" style="color:var(--c-purple)">—</span>
+          </div>
+          <div class="sig-lbl">نبرة الصوت</div>
+          <div class="sig-bar"><div class="sig-bar-fill" id="voiceBar" style="width:0%;background:linear-gradient(90deg,var(--c-purple),var(--c-cyan))"></div></div>
+          <div class="sig-src">مصدر: تحليل صوتي محلي</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Insights -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot gold"></div> تنبيهات ونصائح — مباشر</div>
+      <div class="insight-list" id="insightList">
+        <div class="insight info">
+          <div class="ins-ico">🔬</div>
+          <div>
+            <div class="ins-title">في انتظار البيانات</div>
+            <div class="ins-text">شغّل النظام وامنح أذونات الكاميرا والميكروفون لتبدأ قراءة مشاعرك.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end right col -->
+
+  <!-- ══════════════ BOTTOM ROW ══════════════ -->
+  <div class="full-row">
+
+    <!-- Chart -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot purple"></div> رحلة إشاراتك — آخر 60 ثانية</div>
+      <div class="chart-wrap"><canvas id="histChart"></canvas></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <div class="card-hdr"><div class="live-dot gold"></div> إحصائيات الجلسة</div>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-num" id="stTime" style="color:var(--c-teal)">0s</div>
+          <div class="stat-lbl">وقت التحليل</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stPeakHr" style="color:var(--c-pink)">—</div>
+          <div class="stat-lbl">أعلى نبض</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stDomEmo" style="color:var(--c-gold)">—</div>
+          <div class="stat-lbl">المشاعر الأكثر</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stAlerts" style="color:var(--c-purple)">0</div>
+          <div class="stat-lbl">تنبيهات</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- end grid-main -->
+</div><!-- end page -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ================================================================
+     JAVASCRIPT
+     ================================================================ -->
+<script>
+// ════════════════════════════════════════════
+// BACKEND CONFIG
+// ════════════════════════════════════════════
+// رابط السيرفر الخلفي (اختياري). لو شغّلت السيرفر في مجلد backend/
+// محليًا هيبقى غالبًا http://localhost:3001 — أو حط رابط النشر
+// (مثلاً على Render/Railway) بعد الديبلوي. لو السيرفر مش شغال أو
+// الرابط فاضي، الواجهة بترجع تلقائيًا للتحليل المحلي بدون أي كسر.
+const BACKEND_URL = 'http://localhost:3001';
+
+// ════════════════════════════════════════════
+// CONSTANTS & STATE
+// ════════════════════════════════════════════
+const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
+
+const EMOTIONS = {
+  happy:    {ar:'سعيد',     en:'happy',    emoji:'😊',color:'#ffcc44'},
+  sad:      {ar:'حزين',     en:'sad',       emoji:'😢',color:'#5599ff'},
+  angry:    {ar:'غاضب',     en:'angry',     emoji:'😠',color:'#ff4444'},
+  fearful:  {ar:'خائف',     en:'fearful',  emoji:'😨',color:'#ff88aa'},
+  disgusted:{ar:'مستاء',   en:'disgusted',emoji:'🤢',color:'#88cc44'},
+  surprised:{ar:'متفاجئ',  en:'surprised',emoji:'😮',color:'#ff99cc'},
+  neutral:  {ar:'محايد',    en:'neutral',  emoji:'😶',color:'#6688aa'},
+  anxious:  {ar:'قلق',      en:'anxious',  emoji:'😰',color:'#ff6688'},
+  stressed: {ar:'متوتر',    en:'stressed', emoji:'😤',color:'#ff5533'},
+  calm:     {ar:'هادئ',     en:'calm',     emoji:'😌',color:'#00f5d0'},
+  excited:  {ar:'متحمس',   en:'excited',  emoji:'🤩',color:'#ffaa00'},
+  tired:    {ar:'متعب',     en:'tired',    emoji:'😴',color:'#9966ff'},
+  focused:  {ar:'مركّز',    en:'focused',  emoji:'🎯',color:'#00aaff'},
+  confident:{ar:'واثق',     en:'confident',emoji:'💪',color:'#44ddaa'},
+};
+
+const INSIGHTS = {
+  happy:    [{t:'tip',i:'🌟',ti:'مزاجك رائع',tx:'طاقة إيجابية عالية — وقت مثالي للتعلم والإنجاز وبناء العلاقات.'},{t:'info',i:'📝',ti:'نصيحة',tx:'دوّن ما تشعر به الآن، ستساعدك لاحقاً على استعادة هذه الحالة.'}],
+  sad:      [{t:'alert',i:'💙',ti:'مزاجك منخفض',tx:'الحزن إشارة طبيعية — لا تكبته. تحدث مع شخص تثق به.'},{t:'tip',i:'🌅',ti:'ارفع الدوبامين',tx:'10 دقائق في الشمس أو رياضة خفيفة ترفع مزاجك بشكل مباشر.'}],
+  angry:    [{t:'alert',i:'🚨',ti:'توتر وغضب',tx:'جهازك العصبي منشّط — تجنّب القرارات المهمة الآن.'},{t:'tip',i:'🌬️',ti:'تمرين التنفس',tx:'شهيق 4 ثوان ← احبس 7 ← زفير 8. كرر 3 مرات لتهدئة فورية.'}],
+  fearful:  [{t:'warn',i:'⚠️',ti:'خوف ملحوظ',tx:'جسمك في وضع التأهب. حدد مصدر القلق وواجهه خطوة خطوة.'},{t:'tip',i:'🧘',ti:'أرضّ نفسك',tx:'اذكر 5 أشياء تراها، 4 تسمعها، 3 تلمسها — تقنية الـ 5-4-3 للاسترخاء الفوري.'}],
+  anxious:  [{t:'alert',i:'😰',ti:'قلق مرتفع',tx:'نبضك وتعرقك يشيران لقلق واضح. توقف وتنفس.'},{t:'tip',i:'🌬️',ti:'4-7-8 الآن',tx:'شهيق 4 ← احبس 7 ← زفير 8. أقوى تقنية لتهدئة الجهاز العصبي فوراً.'}],
+  stressed: [{t:'alert',i:'🚨',ti:'توتر مرتفع',tx:'جسمك في وضع هجوم/هرب — يحتاج إشارة أمان.'},{t:'tip',i:'🧘',ti:'دقيقة واحدة',tx:'أغلق عينيك، ركّز على التنفس فقط. 60 ثانية تخفض الكورتيزول 23%.'}],
+  calm:     [{t:'tip',i:'✅',ti:'حالة مثالية',tx:'توترك منخفض ونبضك مستقر. وقت رائع للعمل الإبداعي.'},{t:'info',i:'💡',ti:'حافظ على هذا',tx:'كل 90 دقيقة خذ 5 دقائق مشي عشان تحافظ على هذا الهدوء.'}],
+  excited:  [{t:'tip',i:'🚀',ti:'ذروة الطاقة',tx:'أنت في حالة التدفق — استغلها في أصعب مهمة عندك الآن.'},{t:'warn',i:'⚡',ti:'انتبه للاندفاع',tx:'لا تتخذ قرارات كبيرة وأنت في حالة إثارة — الاندفاع ممكن يضر.'}],
+  tired:    [{t:'warn',i:'😴',ti:'إرهاق واضح',tx:'كفاءة دماغك انخفضت. لو مضت 6+ ساعات بدون نوم — خذ قيلولة 20 دقيقة.'},{t:'tip',i:'☕',ti:'منبّه طبيعي',tx:'غسل الوجه بماء بارد + 5 دقائق هواء طلق = تنبه طبيعي فعّال.'}],
+  surprised:{t:'info',i:'😮',ti:'مفاجأة',tx:'جسمك استجاب لشيء مفاجئ — طبيعي جداً وسرعان ما يعود لحالته.'},
+  focused:  [{t:'tip',i:'🎯',ti:'حالة التدفق',tx:'تركيزك في الذروة — أبعد الإشعارات واستمر.'},{t:'info',i:'⏱️',ti:'Pomodoro',tx:'25 دقيقة عمل + 5 دقائق راحة للحفاظ على هذا المستوى.'}],
+  confident:[{t:'tip',i:'💪',ti:'ثقة عالية',tx:'حالة ممتازة لخوض محادثات مهمة أو مواجهة تحديات.'},{t:'info',i:'🌟',ti:'شارك هذا الشعور',tx:'الثقة معدية — ساعد أحداً قريباً منك اليوم.'}],
+  neutral:  [{t:'info',i:'📡',ti:'لا إشارات بارزة',tx:'حالتك محايدة — استمر في التحليل لنتائج أدق.'}],
+  disgusted:[{t:'warn',i:'🤢',ti:'استياء',tx:'شيء ما أثار ردة فعل سلبية. ابتعد عن المصدر مؤقتاً.'},{t:'tip',i:'💆',ti:'إعادة ضبط',tx:'5 دقائق موسيقى هادئة وشاي دافئ تعيد تعيين مزاجك.'}],
+};
+
+let running    = false;
+let camReady   = false;
+let micReady   = false;
+let hwReady    = false;
+let faceLoaded = false;
+let faceDetInterval  = null;
+let biosimInterval   = null;
+let fusionInterval   = null;
+let sessionInterval  = null;
+let waveAnimId       = null;
+let voiceRecording   = false;
+let voiceAnalyzing   = false;
+let mediaRecorder    = null;
+let audioChunks      = [];
+let audioCtx         = null;
+let analyserNode     = null;
+let micStream        = null;
+let videoStream      = null;
+let serialPort       = null;
+let bleDevice        = null;
+let recTimerInterval = null;
+let recSeconds       = 0;
+let sessionSec       = 0;
+let peakHr           = 0;
+let alertCount       = 0;
+let emoCount         = {};
+let lastFusionEmo    = null;
+let lastInsightEmo   = null;
+
+const bio = { hr: 72, gsr: 30, temp: 36.6, hrSrc:'محاكاة', gsrSrc:'محاكاة' };
+const face = { emotion:'neutral', score:50, conf:0 };
+const voice = { level:0, tone:'—', aiEmotion:null, aiConf:0 };
+let hrBase = 68 + Math.floor(Math.random()*12);
+let gsrBase = 25 + Math.floor(Math.random()*20);
+let hrPhase = Math.random()*Math.PI*2;
+let stressAcc = 0;
+
+const MAX_CHART_PTS = 60;
+const chartData = { labels:[], hr:[], gsr:[] };
+
+// ════════════════════════════════════════════
+// CHART
+// ════════════════════════════════════════════
+const chartCtx = document.getElementById('histChart').getContext('2d');
+const histChart = new Chart(chartCtx, {
+  type:'line',
+  data:{
+    labels:[],
+    datasets:[
+      {label:'النبض',    data:[], borderColor:'#ff3375', backgroundColor:'rgba(255,51,117,.07)', tension:.4, borderWidth:2, pointRadius:0, fill:true},
+      {label:'التعرق',  data:[], borderColor:'#ffbb33', backgroundColor:'rgba(255,187,51,.05)', tension:.4, borderWidth:2, pointRadius:0, fill:true},
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:300},
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{display:false},
+      y:{display:true,min:0,max:130,
+         ticks:{color:'#35587a',font:{size:10},maxTicksLimit:4},
+         grid:{color:'rgba(19,32,53,.8)'}}
+    }
+  }
+});
+
+// ════════════════════════════════════════════
+// FACE-API MODELS LOADER
+// ════════════════════════════════════════════
+async function loadFaceModels() {
+  if (typeof faceapi === 'undefined') {
+    document.getElementById('modelStatus').textContent = 'face-api.js لم يُحمَّل بعد...';
+    return false;
+  }
+  try {
+    document.getElementById('modelStatus').textContent = '⏳ تحميل نماذج الوجه...';
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODELS_URL),
+      faceapi.nets.faceExpressionNet.loadFromUri(FACE_MODELS_URL),
+    ]);
+    faceLoaded = true;
+    document.getElementById('modelStatus').textContent = '✓ نماذج الوجه جاهزة';
+    return true;
+  } catch(e) {
+    document.getElementById('modelStatus').textContent = '⚠️ تعذّر تحميل النماذج — تحليل بديل نشط';
+    return false;
+  }
+}
+
+// ════════════════════════════════════════════
+// CANVAS WAVE
+// ════════════════════════════════════════════
+const waveCanvas = document.getElementById('waveCanvas');
+const waveCtx    = waveCanvas.getContext('2d');
+
+function resizeWave() {
+  const p = waveCanvas.parentElement.getBoundingClientRect();
+  waveCanvas.width  = p.width;
+  waveCanvas.height = p.height || 60;
+}
+resizeWave();
+window.addEventListener('resize', resizeWave);
+
+function drawWaveIdle() {
+  resizeWave();
+  waveCtx.clearRect(0,0,waveCanvas.width,waveCanvas.height);
+  waveCtx.strokeStyle = 'rgba(255,255,255,.06)';
+  waveCtx.lineWidth = 1;
+  waveCtx.beginPath();
+  waveCtx.moveTo(0,waveCanvas.height/2);
+  waveCtx.lineTo(waveCanvas.width,waveCanvas.height/2);
+  waveCtx.stroke();
+}
+drawWaveIdle();
+
+function drawWave(data,len) {
+  waveCtx.clearRect(0,0,waveCanvas.width,waveCanvas.height);
+  const slW = waveCanvas.width / len;
+  const g = waveCtx.createLinearGradient(0,0,waveCanvas.width,0);
+  g.addColorStop(0,'#00f5d088'); g.addColorStop(.5,'#0077ffcc'); g.addColorStop(1,'#9966ff88');
+  waveCtx.lineWidth = 2; waveCtx.strokeStyle = g;
+  waveCtx.shadowColor='#00f5d0'; waveCtx.shadowBlur=6;
+  waveCtx.beginPath();
+  let x=0;
+  for(let i=0;i<len;i++){
+    const v=data[i]/128; const y=v*waveCanvas.height/2;
+    i===0 ? waveCtx.moveTo(x,y) : waveCtx.lineTo(x,y);
+    x+=slW;
+  }
+  waveCtx.stroke(); waveCtx.shadowBlur=0;
+}
+
+function startWaveAnim() {
+  if(!analyserNode) return;
+  const d = new Uint8Array(analyserNode.fftSize);
+  function frame(){ waveAnimId=requestAnimationFrame(frame); analyserNode.getByteTimeDomainData(d); drawWave(d,d.length); }
+  frame();
+}
+
+function stopWaveAnim() {
+  if(waveAnimId){cancelAnimationFrame(waveAnimId);waveAnimId=null;}
+  drawWaveIdle();
+}
+
+// ════════════════════════════════════════════
+// FACE DETECTION (real face-api.js)
+// ════════════════════════════════════════════
+const fCanvas = document.getElementById('faceCanvas');
+const fCtx    = fCanvas.getContext('2d');
+
+const FACE_TO_EMO = {
+  happy:'happy', sad:'sad', angry:'angry', fearful:'fearful',
+  disgusted:'disgusted', surprised:'surprised', neutral:'neutral'
+};
+
+async function detectFace() {
+  if (!camReady || !videoStream) return;
+  const video = document.getElementById('videoEl');
+  if (video.readyState < 2) return;
+
+  if (faceLoaded && typeof faceapi !== 'undefined') {
+    // Real face-api detection
+    try {
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize:224, scoreThreshold:.4 });
+      const det  = await faceapi.detectSingleFace(video, opts).withFaceExpressions();
+      if (det) {
+        const exps = det.expressions;
+        const top  = Object.entries(exps).sort((a,b)=>b[1]-a[1])[0];
+        face.emotion = FACE_TO_EMO[top[0]] || 'neutral';
+        face.score   = Math.round(top[1] * 100);
+        face.conf    = Math.round(top[1] * 100);
+        drawFaceOverlay(det, top[0], top[1]);
+      } else {
+        drawNoFace();
+      }
+    } catch(e) { fallbackFaceAnalysis(video); }
+  } else {
+    fallbackFaceAnalysis(video);
+  }
+
+  // Update signal card
+  const emo = EMOTIONS[face.emotion] || EMOTIONS.neutral;
+  document.getElementById('faceVal').textContent = emo.emoji + ' ' + emo.ar;
+  document.getElementById('faceBar').style.width = Math.min(face.score,100) + '%';
+  document.getElementById('faceSrc').textContent = faceLoaded ? 'مصدر: face-api.js ✓' : 'مصدر: تحليل بديل';
+  document.getElementById('sc-face').classList.add('on');
+  document.getElementById('camEmoName').textContent = emo.emoji + ' ' + emo.ar;
+}
+
+function drawFaceOverlay(det, expName, conf) {
+  const video = document.getElementById('videoEl');
+  fCanvas.width  = video.videoWidth  || 320;
+  fCanvas.height = video.videoHeight || 240;
+  const box = det.detection.box;
+  const scaleX = fCanvas.width  / (video.videoWidth  || 320);
+  const scaleY = fCanvas.height / (video.videoHeight || 240);
+  const emo  = EMOTIONS[FACE_TO_EMO[expName]] || EMOTIONS.neutral;
+
+  fCtx.clearRect(0,0,fCanvas.width,fCanvas.height);
+
+  // Mirror the box (video is mirrored)
+  const mirroredX = fCanvas.width - (box.x + box.width) * scaleX;
+  const bx = mirroredX, by = box.y * scaleY;
+  const bw = box.width * scaleX, bh = box.height * scaleY;
+  const cs = 16;
+
+  fCtx.strokeStyle = emo.color;
+  fCtx.lineWidth = 2.5;
+  fCtx.shadowColor = emo.color;
+  fCtx.shadowBlur = 12;
+
+  // Corner brackets
+  [[bx,by,cs,cs,1,1],[bx+bw,by,-cs,cs,-1,1],[bx,by+bh,cs,-cs,1,-1],[bx+bw,by+bh,-cs,-cs,-1,-1]].forEach(([x,y,dx,dy])=>{
+    fCtx.beginPath(); fCtx.moveTo(x+dx,y); fCtx.lineTo(x,y); fCtx.lineTo(x,y+dy); fCtx.stroke();
+  });
+
+  fCtx.shadowBlur=0;
+  fCtx.fillStyle = emo.color;
+  fCtx.font = 'bold 12px Tajawal,sans-serif';
+  fCtx.fillText(`${emo.emoji} ${emo.ar} ${Math.round(conf*100)}%`, bx, by - 7);
+}
+
+function drawNoFace() {
+  const video = document.getElementById('videoEl');
+  fCanvas.width  = video.videoWidth  || 320;
+  fCanvas.height = video.videoHeight || 240;
+  fCtx.clearRect(0,0,fCanvas.width,fCanvas.height);
+}
+
+function fallbackFaceAnalysis(video) {
+  // Pixel-based fallback
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width=80; tmpCanvas.height=60;
+  const tmpCtx = tmpCanvas.getContext('2d');
+  tmpCtx.save(); tmpCtx.scale(-1,1); tmpCtx.drawImage(video,-80,0,80,60); tmpCtx.restore();
+  try {
+    const imgData = tmpCtx.getImageData(20,10,40,40).data;
+    let r=0,g=0,b=0,n=0;
+    for(let i=0;i<imgData.length;i+=4){r+=imgData[i];g+=imgData[i+1];b+=imgData[i+2];n++;}
+    if(!n) return;
+    r/=n; g/=n; b/=n;
+    const brightness = (r+g+b)/3;
+    const rRatio = r/(g+b+1);
+    const warmth = r/(b+1);
+    let emo = 'neutral', sc = 50;
+    if(rRatio>1.12 && brightness>120){ emo='happy'; sc=75; }
+    else if(brightness<80){ emo='tired'; sc=70; }
+    else if(warmth>1.7 && brightness>110){ emo='excited'; sc=68; }
+    else if(rRatio<0.85){ emo='sad'; sc=62; }
+    face.emotion = emo; face.score = sc; face.conf = sc;
+  } catch(e){}
+}
+
+// ════════════════════════════════════════════
+// BIO SENSORS
+// ════════════════════════════════════════════
+function tickBioSensors() {
+  if (hwReady) return; // hardware provides real data
+
+  hrPhase += 0.12;
+  const breathing = Math.sin(hrPhase * 0.17) * 4.5;
+  const noise     = (Math.random()-.5) * 3;
+  const stress    = stressAcc * 0.28;
+  hrBase += (Math.random()-.49) * 0.25;
+  hrBase  = Math.max(55,Math.min(98,hrBase));
+  bio.hr  = Math.max(44,Math.min(135,Math.round(hrBase + breathing + noise + stress)));
+  bio.hrSrc = 'محاكاة';
+
+  const gsrNoise = (Math.random()-.47)*2;
+  gsrBase += gsrNoise; gsrBase = Math.max(8,Math.min(90,gsrBase));
+  bio.gsr    = Math.round(gsrBase);
+  bio.gsrSrc = 'محاكاة';
+
+  updateBioUI();
+}
+
+function updateBioUI() {
+  const hrPct  = Math.max(0,Math.min(100,(bio.hr-40)/90*100));
+  const gsrPct = Math.max(0,Math.min(100,bio.gsr));
+
+  document.getElementById('heartVal').textContent = bio.hr + ' bpm';
+  document.getElementById('heartBar').style.width = hrPct + '%';
+  document.getElementById('heartSrc').textContent = 'مصدر: ' + bio.hrSrc;
+  document.getElementById('gsrVal').textContent   = bio.gsr + '%';
+  document.getElementById('gsrBar').style.width   = gsrPct + '%';
+  document.getElementById('gsrSrc').textContent   = 'مصدر: ' + bio.gsrSrc;
+  document.getElementById('sc-heart').classList.add('on');
+  document.getElementById('sc-gsr').classList.add('on');
+
+  if(bio.hr > peakHr){ peakHr = bio.hr; document.getElementById('stPeakHr').textContent = peakHr; }
+
+  // heartbeat icon
+  const ico = document.getElementById('heartIco');
+  ico.style.transform='scale(1.2)';
+  setTimeout(()=>ico.style.transform='scale(1)',200);
+}
+
+// ════════════════════════════════════════════
+// FUSION ENGINE
+// ════════════════════════════════════════════
+const FUSION_COOLDOWN = 3000;
+let lastFusionTime = 0;
+
+function fuse() {
+  const { hr, gsr } = bio;
+  const scores = {happy:0,sad:0,angry:0,fearful:0,disgusted:0,surprised:0,neutral:0,
+                  anxious:0,stressed:0,calm:0,excited:0,tired:0,focused:0,confident:0};
+
+  // Heart rate
+  if(hr<60){scores.tired+=3;scores.calm+=1;}
+  else if(hr<75){scores.calm+=3;scores.focused+=2;}
+  else if(hr<88){scores.happy+=2;scores.excited+=2;scores.focused+=1;scores.confident+=1;}
+  else if(hr<100){scores.anxious+=3;scores.excited+=2;scores.stressed+=2;}
+  else{scores.stressed+=4;scores.anxious+=3;scores.angry+=2;}
+
+  // GSR
+  if(gsr<20){scores.calm+=3;scores.tired+=1;}
+  else if(gsr<40){scores.calm+=2;scores.neutral+=2;}
+  else if(gsr<60){scores.anxious+=2;scores.excited+=1;}
+  else{scores.stressed+=3;scores.anxious+=2;scores.fearful+=1;}
+
+  // Face (weight 4 if cam active)
+  if(camReady && face.emotion && scores[face.emotion]!==undefined)
+    scores[face.emotion] += 4;
+
+  // Voice AI (weight 3 if available)
+  if(voice.aiEmotion && scores[voice.aiEmotion]!==undefined)
+    scores[voice.aiEmotion] += 3;
+
+  // Voice level
+  if(micReady){
+    if(voice.level<5){scores.tired+=1;scores.calm+=1;}
+    if(voice.tone==='متوتر'){scores.stressed+=2;scores.anxious+=2;}
+    if(voice.tone==='حيوي'){scores.happy+=2;scores.excited+=1;}
+    if(voice.tone==='هادئ'){scores.calm+=2;scores.focused+=1;}
+  }
+
+  stressAcc = stressAcc*.8 + ((scores.stressed+scores.anxious)/2)*.2;
+
+  // Pick top
+  let topEmo='neutral', topScore=0;
+  for(const[k,v] of Object.entries(scores)) if(v>topScore){topScore=v;topEmo=k;}
+
+  const total = Object.values(scores).reduce((a,b)=>a+b,0);
+  const conf  = total>0 ? Math.min(96,Math.round(topScore/total*100*1.5+40)) : 40;
+
+  const now=Date.now();
+  if(now-lastFusionTime>FUSION_COOLDOWN||lastFusionEmo===null){
+    lastFusionTime=now; lastFusionEmo=topEmo;
+    updateEmoUI(topEmo, conf);
+    updateInsights(topEmo);
+  }
+
+  emoCount[topEmo]=(emoCount[topEmo]||0)+1;
+  const dom=Object.entries(emoCount).sort((a,b)=>b[1]-a[1])[0];
+  if(dom) document.getElementById('stDomEmo').textContent=(EMOTIONS[dom[0]]||EMOTIONS.neutral).emoji;
+
+  // Update voice card from live audio
+  if(micReady && analyserNode){
+    const fd=new Uint8Array(analyserNode.frequencyBinCount);
+    analyserNode.getByteFrequencyData(fd);
+    const lo=avgArr(fd,0,4),mi=avgArr(fd,4,20),hi=avgArr(fd,20,60);
+    let tone='هادئ';
+    if(voice.level<5)tone='صامت';
+    else if(hi>80)tone='متوتر';
+    else if(mi>70&&lo<50)tone='حيوي';
+    else if(lo>70)tone='هادئ';
+    else tone='طبيعي';
+    voice.tone=tone;
+    document.getElementById('voiceVal').textContent=tone;
+    document.getElementById('voiceBar').style.width=Math.min(voice.level,100)+'%';
+    document.getElementById('sc-voice').classList.add('on');
+  }
+
+  // Chart
+  chartData.labels.push(sessionSec+'s');
+  chartData.hr.push(hr);
+  chartData.gsr.push(gsr);
+  if(chartData.labels.length>MAX_CHART_PTS){chartData.labels.shift();chartData.hr.shift();chartData.gsr.shift();}
+  histChart.data.labels=chartData.labels;
+  histChart.data.datasets[0].data=chartData.hr;
+  histChart.data.datasets[1].data=chartData.gsr;
+  histChart.update('none');
+}
+
+function avgArr(arr,from,to){let s=0;for(let i=from;i<to;i++)s+=arr[i];return s/(to-from);}
+
+// ════════════════════════════════════════════
+// UI UPDATE
+// ════════════════════════════════════════════
+function updateEmoUI(emoKey, conf){
+  const emo=EMOTIONS[emoKey]||EMOTIONS.neutral;
+  document.getElementById('ringEmoji').textContent=emo.emoji;
+  document.getElementById('emoName').textContent=emo.ar;
+  document.getElementById('emoName').style.color=emo.color;
+  document.getElementById('emoDesc').textContent='حالة مكتشفة بدمج كل الإشارات';
+  const offset=282.74-(conf/100)*282.74;
+  document.getElementById('ringFill').style.strokeDashoffset=offset;
+  document.getElementById('ringFill').style.stroke=emo.color;
+  document.getElementById('confFill').style.width=conf+'%';
+  document.getElementById('confFill').style.background=emo.color;
+  document.getElementById('confPct').textContent=conf+'%';
+  document.getElementById('confPct').style.color=emo.color;
+}
+
+function updateInsights(emoKey){
+  if(emoKey===lastInsightEmo) return;
+  lastInsightEmo=emoKey;
+  const list=INSIGHTS[emoKey]||INSIGHTS.neutral;
+  const arr=Array.isArray(list)?list:[list];
+  document.getElementById('insightList').innerHTML=arr.map(ins=>`
+    <div class="insight ${ins.t}">
+      <div class="ins-ico">${ins.i}</div>
+      <div><div class="ins-title">${ins.ti}</div><div class="ins-text">${ins.tx}</div></div>
+    </div>`).join('');
+  if(arr.some(a=>a.t==='alert')){alertCount++;document.getElementById('stAlerts').textContent=alertCount;}
+}
+
+// ════════════════════════════════════════════
+// VOICE RECORDING & CLAUDE AI
+// ════════════════════════════════════════════
+async function toggleVoiceRecord(){
+  if(voiceAnalyzing)return;
+  if(voiceRecording)return stopVoiceRec();
+  await startVoiceRec();
+}
+
+async function startVoiceRec(){
+  let stream;
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){showToast('❌ تعذّر الوصول للميكروفون');return;}
+
+  audioChunks=[];
+  const mime=getSupportedMime();
+  mediaRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+  mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};
+  mediaRecorder.start(100);
+
+  voiceRecording=true; recSeconds=0;
+  document.getElementById('recBtn').className='rec-btn recording';
+  document.getElementById('recBtn').textContent='⏹️';
+  document.getElementById('recLabel').textContent='🔴 تسجيل...';
+  document.getElementById('recSub').textContent='تكلم بشكل طبيعي — سيتوقف تلقائياً بعد 8 ثواني';
+
+  recTimerInterval=setInterval(()=>{
+    recSeconds+=.1;
+    document.getElementById('recTimer').textContent=recSeconds.toFixed(1)+'s';
+    if(recSeconds>=8) stopVoiceRec();
+  },100);
+}
+
+function stopVoiceRec(){
+  if(!voiceRecording||!mediaRecorder)return;
+  clearInterval(recTimerInterval);
+  voiceRecording=false; voiceAnalyzing=true;
+  mediaRecorder.stop();
+  mediaRecorder.onstop=()=>analyzeVoiceWithClaude();
+
+  document.getElementById('recBtn').className='rec-btn analyzing';
+  document.getElementById('recBtn').textContent='⚙️';
+  document.getElementById('recLabel').textContent='🔎 جاري تحليل صوتك...';
+  document.getElementById('recSub').textContent='جاري تحليل نبرة الصوت والمشاعر...';
+}
+
+// تحليل الصوت يتم محليًا دايمًا أولاً (Web Audio API) — بيضمن إن الميزة
+// شغالة حتى بدون أي سيرفر. لو عندك سيرفر خلفي شغال (backend/) ومهيّأ في
+// BACKEND_URL، الواجهة بتحاول كمان تاخد تحليل ونصائح أغنى من Claude
+// عبر السيرفر (الوحيد المسموح له يحمل مفتاح API). لو فشل الاتصال
+// بالسيرفر لأي سبب، بترجع تلقائيًا للنتيجة المحلية بدون أي كسر.
+async function analyzeVoiceWithClaude(){
+  if(recSeconds<0.8){
+    showToast('⚠️ التسجيل قصير جداً — تكلم أكثر');
+    resetRecBtn(); return;
+  }
+
+  const actualMime=mediaRecorder.mimeType||'audio/webm';
+  const blob=new Blob(audioChunks,{type:actualMime});
+
+  try{
+    const local=await analyzeVoiceLocally(blob);
+    let finalEmotion=local.emotion, finalConf=local.confidence, usedBackend=false;
+
+    if(BACKEND_URL){
+      try{
+        const resp=await fetch(BACKEND_URL+'/api/analyze-signals',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            rms:local.features.rms,
+            zcr:local.features.zcr,
+            energyVariability:local.features.energyVariability,
+            localEmotion:local.emotion,
+            heartRate:bio.hr,
+            gsr:bio.gsr,
+          })
+        });
+        if(resp.ok){
+          const aiResult=await resp.json();
+          if(aiResult.emotion){
+            finalEmotion=aiResult.emotion;
+            finalConf=aiResult.confidence||finalConf;
+            usedBackend=true;
+            if(Array.isArray(aiResult.tips)&&aiResult.tips.length){
+              document.getElementById('insightList').innerHTML=aiResult.tips.map(ins=>`
+                <div class="insight ${ins.type||'info'}">
+                  <div class="ins-ico">${ins.icon||'💡'}</div>
+                  <div><div class="ins-title">${ins.title||''}</div><div class="ins-text">${ins.text||aiResult.analysis||''}</div></div>
+                </div>`).join('');
+            }
+          }
+        }
+      }catch(backendErr){
+        // السيرفر مش متاح أو مش شغال — نكمل بالنتيجة المحلية بهدوء بدون ما نكسر التجربة
+      }
+    }
+
+    voice.aiEmotion=finalEmotion;
+    voice.aiConf=finalConf;
+
+    const voiceEmo=EMOTIONS[finalEmotion]||EMOTIONS.neutral;
+    document.getElementById('voiceVal').textContent=voiceEmo.emoji+' '+voiceEmo.ar;
+    document.getElementById('voiceBar').style.width=finalConf+'%';
+
+    if(!usedBackend){
+      lastFusionTime=0; lastInsightEmo=null;
+      updateInsights(finalEmotion);
+    }
+
+    showToast((usedBackend?'✅ تحليل Claude مكتمل: ':'✅ تحليل محلي مكتمل: ')+voiceEmo.emoji+' '+voiceEmo.ar);
+  }catch(e){
+    showToast('❌ تعذّر تحليل الصوت: '+e.message);
+  }
+  resetRecBtn();
+}
+
+// محلل صوتي محلي: يفكّ التسجيل إلى عيّنات صوتية خام (Web Audio decodeAudioData)
+// ويستخرج منها خصائص فعلية (متوسط الطاقة/RMS، معدل عبور الصفر كمؤشر للنبرة الحادة،
+// وتوزيع طاقة الترددات المنخفضة/العالية عبر تحويل بسيط)، ثم يحوّلها لحالة شعورية مرجّحة.
+async function analyzeVoiceLocally(blob){
+  const arrayBuf = await blob.arrayBuffer();
+  const tmpCtx = new (window.AudioContext||window.webkitAudioContext)();
+  let buffer;
+  try{
+    buffer = await tmpCtx.decodeAudioData(arrayBuf.slice(0));
+  }finally{
+    tmpCtx.close().catch(()=>{});
+  }
+
+  const data = buffer.getChannelData(0);
+  const n = data.length;
+
+  // RMS (الطاقة/علو الصوت)
+  let sumSq=0; for(let i=0;i<n;i++) sumSq += data[i]*data[i];
+  const rms = Math.sqrt(sumSq/n);
+
+  // Zero-crossing rate (مؤشر على حدة/توتر النبرة)
+  let crossings=0;
+  for(let i=1;i<n;i++) if((data[i-1]>=0) !== (data[i]>=0)) crossings++;
+  const zcr = crossings/n;
+
+  // تغيّر الطاقة عبر الزمن (تذبذب = توتر/انفعال، ثبات = هدوء)
+  const frames=40, frameLen=Math.floor(n/frames)||1;
+  const frameEnergies=[];
+  for(let f=0; f<frames; f++){
+    let s=0, start=f*frameLen, end=Math.min(n,start+frameLen);
+    for(let i=start;i<end;i++) s+=data[i]*data[i];
+    frameEnergies.push(Math.sqrt(s/Math.max(1,end-start)));
+  }
+  const meanE = frameEnergies.reduce((a,b)=>a+b,0)/frameEnergies.length;
+  const varE  = frameEnergies.reduce((a,b)=>a+(b-meanE)**2,0)/frameEnergies.length;
+  const energyVariability = Math.sqrt(varE) / (meanE||1e-6);
+
+  // تصنيف تقريبي بناءً على الخصائص المستخرجة
+  let emotion='neutral', confidence=62;
+  if(rms<0.02){ emotion='tired'; confidence=64; }
+  else if(zcr>0.14 && rms>0.05){ emotion='stressed'; confidence=70; }
+  else if(zcr>0.11 && energyVariability>0.6){ emotion='anxious'; confidence=68; }
+  else if(rms>0.09 && energyVariability>0.55){ emotion='excited'; confidence=71; }
+  else if(rms>0.06 && zcr<0.08 && energyVariability<0.4){ emotion='happy'; confidence=66; }
+  else if(rms<0.045 && zcr<0.06 && energyVariability<0.3){ emotion='calm'; confidence=65; }
+  else if(zcr<0.05 && rms<0.05){ emotion='sad'; confidence=60; }
+  else { emotion='neutral'; confidence=58; }
+
+  return { emotion, confidence, features:{rms,zcr,energyVariability} };
+}
+
+function resetRecBtn(){
+  voiceAnalyzing=false; voiceRecording=false;
+  document.getElementById('recBtn').className='rec-btn';
+  document.getElementById('recBtn').textContent='🎙️';
+  document.getElementById('recLabel').textContent='سجّل صوتك مجدداً';
+  document.getElementById('recSub').textContent='اضغط الزر وتكلم بشكل طبيعي (حتى 8 ثواني)';
+  document.getElementById('recTimer').textContent='';
+}
+
+// ════════════════════════════════════════════
+// HARDWARE — WEB SERIAL
+// ════════════════════════════════════════════
+async function connectSerial(){
+  if(!('serial' in navigator)){showToast('❌ Web Serial غير مدعوم — استخدم Chrome أو Edge');return;}
+  const btn=document.getElementById('serialBtn');
+  const sts=document.getElementById('serialStatus');
+  if(serialPort){
+    try{await serialPort.close();}catch(e){}
+    serialPort=null; hwReady=false;
+    btn.className='hw-btn'; btn.textContent='🔌 اتصل بـ Arduino/Raspberry Pi (USB)';
+    sts.textContent='منقطع'; sts.className='hw-status';
+    setHwBadge(false); showToast('🔌 تم قطع الاتصال بالجهاز');
+    document.getElementById('permHw').className='perm-chip';
+    document.getElementById('permHw').textContent='🔌 جهاز خارجي';
+    return;
+  }
+  try{
+    serialPort=await navigator.serial.requestPort();
+    await serialPort.open({baudRate:115200});
+    hwReady=true;
+    btn.className='hw-btn connected'; btn.textContent='✓ متصل — انقر للقطع';
+    sts.textContent='✓ متصل — يستقبل بيانات JSON'; sts.className='hw-status ok';
+    setHwBadge(true,'USB');
+    document.getElementById('permHw').className='perm-chip hw';
+    document.getElementById('permHw').textContent='🔌 متصل USB ✓';
+    showToast('✅ تم الاتصال بالجهاز عبر USB Serial');
+    readSerialLoop();
+  }catch(e){
+    showToast('❌ فشل الاتصال: '+e.message);
+    serialPort=null;
+  }
+}
+
+async function readSerialLoop(){
+  if(!serialPort)return;
+  const decoder=new TextDecoderStream();
+  serialPort.readable.pipeTo(decoder.writable);
+  const reader=decoder.readable.getReader();
+  let buf='';
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buf+=value;
+      const lines=buf.split('\n');
+      buf=lines.pop()||'';
+      for(const line of lines){
+        try{
+          const d=JSON.parse(line.trim());
+          if(typeof d.hr==='number'){bio.hr=Math.max(40,Math.min(200,d.hr));bio.hrSrc='USB';}
+          if(typeof d.gsr==='number'){bio.gsr=Math.max(0,Math.min(100,d.gsr));bio.gsrSrc='USB';}
+          if(typeof d.temp==='number')bio.temp=d.temp;
+          updateBioUI();
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+}
+
+// ════════════════════════════════════════════
+// HARDWARE — WEB BLUETOOTH BLE
+// ════════════════════════════════════════════
+const BLE_SERVICE  = '12345678-1234-1234-1234-123456789abc';
+const BLE_HR_CHAR  = '12345678-1234-1234-1234-123456789001';
+const BLE_GSR_CHAR = '12345678-1234-1234-1234-123456789002';
+
+async function connectBLE(){
+  if(!('bluetooth' in navigator)){showToast('❌ Web Bluetooth غير مدعوم — استخدم Chrome');return;}
+  const btn=document.getElementById('bleBtn');
+  const sts=document.getElementById('bleStatus');
+  if(bleDevice){
+    try{bleDevice.gatt.disconnect();}catch(e){}
+    bleDevice=null; hwReady=false;
+    btn.className='hw-btn'; btn.textContent='📡 اتصل بجهاز Bluetooth';
+    sts.textContent='منقطع'; sts.className='hw-status';
+    setHwBadge(false); showToast('📡 تم قطع الاتصال البلوتوث');
+    return;
+  }
+  try{
+    showToast('📡 جاري البحث عن أجهزة BLE...');
+    bleDevice=await navigator.bluetooth.requestDevice({
+      filters:[{services:[BLE_SERVICE]}],
+      optionalServices:[BLE_SERVICE]
+    });
+    const server  =await bleDevice.gatt.connect();
+    const service =await server.getPrimaryService(BLE_SERVICE);
+    const hrChar  =await service.getCharacteristic(BLE_HR_CHAR);
+    const gsrChar =await service.getCharacteristic(BLE_GSR_CHAR);
+
+    await hrChar.startNotifications();
+    hrChar.addEventListener('characteristicvaluechanged',e=>{
+      bio.hr=e.target.value.getUint16(0,true);
+      bio.hrSrc='BLE'; updateBioUI();
+    });
+    await gsrChar.startNotifications();
+    gsrChar.addEventListener('characteristicvaluechanged',e=>{
+      bio.gsr=e.target.value.getUint8(0);
+      bio.gsrSrc='BLE'; updateBioUI();
+    });
+
+    hwReady=true;
+    btn.className='hw-btn connected'; btn.textContent='✓ BLE متصل — انقر للقطع';
+    sts.textContent='✓ يستقبل BLE notifications'; sts.className='hw-status ok';
+    setHwBadge(true,'BLE');
+    document.getElementById('permHw').className='perm-chip hw';
+    document.getElementById('permHw').textContent='📡 BLE متصل ✓';
+    showToast('✅ تم الاتصال بالجهاز عبر Bluetooth');
+
+    bleDevice.addEventListener('gattserverdisconnected',()=>{
+      hwReady=false; bleDevice=null;
+      btn.className='hw-btn'; btn.textContent='📡 اتصل بجهاز Bluetooth';
+      sts.textContent='انقطع الاتصال'; sts.className='hw-status';
+      setHwBadge(false); showToast('⚠️ انقطع اتصال البلوتوث');
+    });
+  }catch(e){
+    bleDevice=null;
+    showToast('❌ فشل BLE: '+(e.name==='NotFoundError'?'لم يُعثر على جهاز':e.message));
+  }
+}
+
+// ════════════════════════════════════════════
+// MANUAL INPUT
+// ════════════════════════════════════════════
+function applyManual(){
+  bio.hr   = parseInt(document.getElementById('manualHr').value)||72;
+  bio.gsr  = parseInt(document.getElementById('manualGsr').value)||30;
+  bio.temp = parseFloat(document.getElementById('manualTemp').value)||36.6;
+  bio.hrSrc='يدوي'; bio.gsrSrc='يدوي';
+  updateBioUI();
+}
+
+// ════════════════════════════════════════════
+// MAIN START / STOP
+// ════════════════════════════════════════════
+async function toggleSystem(){
+  if(running) return stopSystem();
+  await startSystem();
+}
+
+async function startSystem(){
+  const btn=document.getElementById('mainBtn');
+  btn.disabled=true;
+  document.getElementById('mainBtnIcon').textContent='⏳';
+  document.getElementById('mainBtnText').textContent='جاري التهيئة...';
+
+  // Load face models in background
+  loadFaceModels();
+
+  // Camera
+  try{
+    videoStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});
+    document.getElementById('videoEl').srcObject=videoStream;
+    await new Promise(r=>document.getElementById('videoEl').onloadedmetadata=r);
+    await document.getElementById('videoEl').play();
+    camReady=true;
+    document.getElementById('camCover').style.display='none';
+    document.getElementById('camDot').classList.remove('off');
+    document.getElementById('permCam').className='perm-chip ok';
+    document.getElementById('permCam').textContent='📷 الكاميرا ✓';
+  }catch(e){
+    document.getElementById('permCam').className='perm-chip denied';
+    document.getElementById('permCam').textContent='📷 محجوبة';
+    document.getElementById('camCover').querySelector('.cam-cover-text').textContent='الكاميرا غير متاحة';
+  }
+
+  // Microphone
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    analyserNode=audioCtx.createAnalyser();
+    analyserNode.fftSize=1024;
+    const src=audioCtx.createMediaStreamSource(micStream);
+    src.connect(analyserNode);
+    micReady=true;
+    document.getElementById('waveIdle').textContent='';
+    document.getElementById('micDot').classList.remove('off');
+    document.getElementById('permMic').className='perm-chip ok';
+    document.getElementById('permMic').textContent='🎙️ الميكروفون ✓';
+    startWaveAnim();
+
+    // Real-time voice level from analyser
+    const rmsTimer=setInterval(()=>{
+      if(!running){clearInterval(rmsTimer);return;}
+      const d=new Uint8Array(analyserNode.fftSize);
+      analyserNode.getByteTimeDomainData(d);
+      let s=0; d.forEach(v=>{const n=(v-128)/128;s+=n*n;});
+      voice.level=Math.min(100,Math.round(Math.sqrt(s/d.length)*400));
+    },200);
+  }catch(e){
+    document.getElementById('permMic').className='perm-chip denied';
+    document.getElementById('permMic').textContent='🎙️ محجوب';
+  }
+
+  running=true; sessionSec=0; peakHr=0; alertCount=0; emoCount={};
+
+  // Intervals
+  faceDetInterval  = setInterval(detectFace,     600);
+  biosimInterval   = setInterval(tickBioSensors, 1000);
+  fusionInterval   = setInterval(fuse,           2000);
+  sessionInterval  = setInterval(()=>{
+    sessionSec++;
+    const m=Math.floor(sessionSec/60),s=sessionSec%60;
+    document.getElementById('stTime').textContent=m>0?`${m}m ${s}s`:`${s}s`;
+  },1000);
+
+  // Initial readings
+  tickBioSensors();
+  applyManual();
+
+  // UI
+  btn.disabled=false;
+  btn.className='main-btn stop';
+  document.getElementById('mainBtnIcon').textContent='⏹️';
+  document.getElementById('mainBtnText').textContent='إيقاف النظام';
+  document.getElementById('sigDot').classList.remove('off');
+  setSysBadge(true);
+  showToast('✅ EmoSense يعمل — جاري التحليل');
+}
+
+function stopSystem(){
+  running=false;
+  [faceDetInterval,biosimInterval,fusionInterval,sessionInterval].forEach(clearInterval);
+
+  if(videoStream){videoStream.getTracks().forEach(t=>t.stop());videoStream=null;}
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+  if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyserNode=null;}
+
+  camReady=false; micReady=false;
+  document.getElementById('camCover').style.display='flex';
+  document.getElementById('videoEl').srcObject=null;
+  document.getElementById('camCover').querySelector('.cam-cover-text').textContent='اضغط "ابدأ" لتفعيل الكاميرا';
+  document.getElementById('camCover').querySelector('.cam-loading').textContent='';
+  stopWaveAnim();
+  document.getElementById('waveIdle').textContent='في انتظار التشغيل...';
+
+  ['camDot','micDot','sigDot'].forEach(id=>document.getElementById(id).classList.add('off'));
+  const btn=document.getElementById('mainBtn');
+  btn.className='main-btn start';
+  document.getElementById('mainBtnIcon').textContent='⚡';
+  document.getElementById('mainBtnText').textContent='ابدأ التحليل الكامل';
+  setSysBadge(false);
+  showToast('⏹️ تم إيقاف النظام');
+}
+
+// ════════════════════════════════════════════
+// HARDWARE TAB
+// ════════════════════════════════════════════
+function switchHwTab(tab, el){
+  document.querySelectorAll('.hw-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.hw-section').forEach(s=>s.classList.remove('show'));
+  el.classList.add('active');
+  document.getElementById('hw-'+tab).classList.add('show');
+}
+
+// ════════════════════════════════════════════
+// BADGE HELPERS
+// ════════════════════════════════════════════
+function setSysBadge(on){
+  const el=document.getElementById('sysBadge');
+  el.className='sys-badge '+(on?'badge-online':'badge-offline');
+  document.getElementById('sysText').textContent=on?'يعمل':'متوقف';
+}
+function setHwBadge(on,type=''){
+  const el=document.getElementById('hwBadge');
+  el.className='sys-badge '+(on?'badge-hw':'badge-offline');
+  document.getElementById('hwText').textContent=on?('جهاز '+type):'لا يوجد جهاز';
+  if(on) document.getElementById('hwDot').classList.remove('off');
+  else document.getElementById('hwDot').classList.add('off');
+}
+
+// ════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════
+function getSupportedMime(){
+  const types=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg','audio/mp4'];
+  for(const t of types) if(MediaRecorder.isTypeSupported(t))return t;
+  return '';
+}
+
+// Init: apply manual defaults
+window.addEventListener('load', applyManual);
+</script>
+</body>
+</html>
